@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#2c3e50">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>LandDex - Admin Panel</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        :root {
+            --bg: #f0f2f5;
+            --sidebar: #2c3e50;
+            --card: #ffffff;
+            --text: #2c3e50;
+            --light: #7f8c8d;
+            --accent: #27ae60;
+            --orange: #e67e22;
+            --red: #e74c3c;
+            --blue: #3498db;
+            --border: #dee2e6;
+            --radius: 12px;
+            --shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);min-height:100vh;padding-bottom:70px;}
+
+        /* Top Header Bar */
+        #topbar{background:var(--sidebar);color:#fff;padding:12px 15px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:50;}
+        #topbar h1{font-size:18px;font-weight:700;}
+        #topbar p{font-size:10px;color:#95a5a6;}
+        #menu-toggle{background:none;border:none;color:#fff;font-size:24px;cursor:pointer;padding:5px;}
+
+        /* Bottom Navigation (Mobile) */
+        #bottom-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--sidebar);z-index:50;justify-content:space-around;padding:5px 0;}
+        .bn-btn{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 4px;border:none;background:transparent;color:#95a5a6;font-size:10px;cursor:pointer;transition:0.2s;gap:4px;}
+        .bn-btn .icon{font-size:20px;}
+        .bn-btn.active{color:#fff;border-top:2px solid var(--accent);}
+
+        /* Main */
+        #main{padding:15px;max-width:900px;margin:0 auto;}
+
+        /* Cards */
+        .card{background:var(--card);padding:16px;border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:12px;}
+        .stat-row{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:15px;}
+        .stat-card{background:var(--card);padding:14px;border-radius:var(--radius);box-shadow:var(--shadow);border-left:4px solid var(--blue);}
+        .stat-card p{font-size:9px;color:var(--light);text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px;}
+        .stat-card h3{font-size:22px;color:var(--text);}
+
+        /* Table */
+        .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;}
+        table{width:100%;border-collapse:collapse;font-size:11px;min-width:500px;}
+        th{background:#f8f9fa;padding:8px 6px;text-align:left;border-bottom:2px solid var(--border);font-weight:600;font-size:10px;white-space:nowrap;position:sticky;top:0;}
+        td{padding:8px 6px;border-bottom:1px solid #f0f0f0;}
+        tr:hover td{background:#fafafa;}
+
+        /* Buttons */
+        .btn{padding:8px 12px;border:none;border-radius:6px;font-size:11px;cursor:pointer;transition:0.2s;white-space:nowrap;display:inline-block;text-align:center;}
+        .btn:hover{opacity:.85;}
+        .btn-green{background:var(--accent);color:#fff;}
+        .btn-blue{background:var(--blue);color:#fff;}
+        .btn-orange{background:var(--orange);color:#fff;}
+        .btn-red{background:var(--red);color:#fff;}
+        .btn-gray{background:#95a5a6;color:#fff;}
+        .btn-sm{padding:4px 8px;font-size:10px;}
+        .btn-block{width:100%;padding:14px;font-size:15px;font-weight:bold;}
+
+        /* Forms */
+        input,select{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font-size:14px;-webkit-appearance:none;}
+        input:focus,select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(52,152,219,0.1);}
+        label{display:block;font-size:11px;font-weight:600;color:var(--text);margin-bottom:3px;}
+        .form-group{margin-bottom:12px;}
+        .flex-row{display:flex;gap:8px;}
+
+        /* Badge */
+        .badge{padding:4px 8px;border-radius:10px;font-size:9px;font-weight:600;}
+        .badge-green{background:#d4edda;color:#155724;}
+        .badge-orange{background:#fff3cd;color:#856404;}
+        .badge-red{background:#f8d7da;color:#721c24;}
+        .badge-blue{background:#d1ecf1;color:#0c5460;}
+
+        /* Modal */
+        .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:100;align-items:flex-end;justify-content:center;}
+        .modal-overlay.show{display:flex;}
+        .modal{background:#fff;width:100%;max-width:500px;border-radius:16px 16px 0 0;padding:20px;max-height:85vh;overflow-y:auto;animation:slideUp 0.3s ease;}
+        @keyframes slideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}
+        .modal h3{font-size:18px;color:var(--text);margin-bottom:15px;}
+
+        /* Result */
+        .result-box{background:#fff9c4;padding:16px;border-radius:10px;border:2px solid #f39c12;margin-top:15px;}
+        .key-display{background:#fff;padding:10px;border-radius:6px;border:1px dashed #f39c12;font-size:14px;font-weight:bold;font-family:monospace;word-break:break-all;margin-bottom:8px;}
+
+        /* Toast */
+        #toast{display:none;position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 20px;border-radius:20px;font-size:13px;z-index:200;}
+
+        /* Desktop */
+        @media(min-width:768px){
+            body{padding-bottom:0;}
+            #topbar{display:none;}
+            #bottom-nav{display:none;}
+            #main{margin-left:0;padding:25px;}
+            .stat-row{grid-template-columns:repeat(4,1fr);gap:12px;}
+            table{font-size:13px;min-width:auto;}
+            th,td{padding:10px 12px;}
+            .btn{font-size:13px;}
+            .modal{border-radius:12px;align-items:center;}
+            .modal-overlay{align-items:center;}
+        }
+    </style>
+</head>
+<body>
+
+<!-- Top Bar (Mobile Only) -->
+<div id="topbar">
+    <div><h1>📋 LandDex</h1><p>Admin Panel</p></div>
+</div>
+
+<!-- Main Content -->
+<div id="main">
+
+    <!-- Dashboard -->
+    <div id="tab-dashboard" class="tab-content active">
+        <div class="stat-row">
+            <div class="stat-card" style="border-left-color:#3498db;"><p>Clients</p><h3 id="s-total">0</h3></div>
+            <div class="stat-card" style="border-left-color:#27ae60;"><p>Active</p><h3 id="s-active">0</h3></div>
+            <div class="stat-card" style="border-left-color:#f39c12;"><p>Used</p><h3 id="s-used">0</h3></div>
+            <div class="stat-card" style="border-left-color:#e74c3c;"><p>Expiring</p><h3 id="s-expiring">0</h3></div>
+        </div>
+        <div class="card"><h3 style="margin-bottom:12px;font-size:15px;">📋 Recent Keys</h3>
+            <div class="table-wrap"><table><thead><tr><th>Date</th><th>Client</th><th>Duration</th><th>Key</th><th>Status</th></tr></thead><tbody id="recent-tbody"></tbody></table></div>
+        </div>
+    </div>
+
+    <!-- Clients -->
+    <div id="tab-clients" class="tab-content" style="display:none;">
+        <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+                <h3 style="font-size:15px;">👥 Clients</h3>
+                <button class="btn btn-green" onclick="openClientForm()">+ Add</button>
+            </div>
+            <input type="text" id="client-search" placeholder="Search..." oninput="renderClients()" style="margin-bottom:10px;">
+            <div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Company</th><th>User</th><th>Action</th></tr></thead><tbody id="clients-tbody"></tbody></table></div>
+        </div>
+    </div>
+
+    <!-- Generate Key -->
+    <div id="tab-generate" class="tab-content" style="display:none;">
+        <div class="card">
+            <h3 style="margin-bottom:15px;">🔑 Generate Key</h3>
+            <div class="form-group"><label>Client *</label><select id="gen-client" onchange="onClientSelect()"><option value="">-- Select --</option></select>
+                <button style="background:none;border:none;color:var(--blue);font-size:11px;margin-top:5px;padding:0;" onclick="openClientQuick()">+ Add Client</button>
+            </div>
+            <div id="gen-info" style="display:none;background:#f8f9fa;padding:12px;border-radius:8px;margin-bottom:12px;">
+                <p style="font-size:11px;color:var(--light);">Details:</p>
+                <p style="font-size:12px;"><strong>Name:</strong> <span id="gi-name"></span></p>
+                <p style="font-size:12px;"><strong>Phone:</strong> <span id="gi-phone"></span></p>
+                <p style="font-size:12px;"><strong>User:</strong> <span id="gi-user"></span> <button class="btn btn-sm btn-gray" onclick="genUser()">↻</button></p>
+                <p style="font-size:12px;"><strong>Pass:</strong> <span id="gi-pass"></span> <button class="btn btn-sm btn-gray" onclick="genPass()">↻</button></p>
+            </div>
+            <div class="form-group"><label>Duration</label><select id="gen-duration"><option value="1">1 Month</option><option value="6">6 Months</option><option value="12">12 Months</option></select></div>
+            <button class="btn btn-orange btn-block" id="gen-btn" onclick="generateKey()">⚡ Generate Key</button>
+            <div id="gen-result" class="result-box" style="display:none;">
+                <p style="text-align:center;font-weight:bold;color:var(--accent);margin-bottom:10px;">✅ Generated!</p>
+                <div class="key-display" id="gen-key-text"></div>
+                <p style="font-size:12px;"><strong>User:</strong> <span id="gen-user-text"></span></p>
+                <p style="font-size:12px;"><strong>Pass:</strong> <span id="gen-pass-text"></span></p>
+                <p style="font-size:12px;"><strong>Expires:</strong> <span id="gen-expiry-text"></span></p>
+                <button class="btn btn-green btn-block" style="margin-top:8px;" onclick="copyGenerated()">📋 Copy</button>
+                <button class="btn btn-gray btn-block" style="margin-top:4px;" onclick="resetGenerate()">New Key</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Key History -->
+    <div id="tab-keys" class="tab-content" style="display:none;">
+        <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+                <h3 style="font-size:15px;">📜 History</h3>
+                <div style="display:flex;gap:6px;">
+                    <select id="key-filter" onchange="renderKeyHistory()" style="width:auto;padding:8px;font-size:11px;">
+                        <option value="all">All</option><option value="unused">Unused</option><option value="used">Used</option><option value="expired">Expired</option>
+                    </select>
+                    <button class="btn btn-blue btn-sm" onclick="exportCSV()">CSV</button>
+                </div>
+            </div>
+            <div class="table-wrap"><table><thead><tr><th>Client</th><th>Duration</th><th>Expiry</th><th>Key</th><th>Status</th><th>Act</th></tr></thead><tbody id="keys-tbody"></tbody></table></div>
+        </div>
+    </div>
+
+    <!-- Settings -->
+    <div id="tab-settings" class="tab-content" style="display:none;">
+        <div class="card" style="text-align:center;"><h3>📋 LandDex Admin v1.0</h3><p style="color:var(--light);">Shahrin Technologies</p><p style="color:var(--accent);font-weight:600;">WhatsApp: 01325-450948</p></div>
+        <div class="card"><h3 style="margin-bottom:10px;">💾 Data</h3>
+            <button class="btn btn-blue btn-block" style="margin-bottom:8px;" onclick="exportAll()">📥 Export JSON</button>
+            <button class="btn btn-green btn-block" style="margin-bottom:8px;" onclick="document.getElementById('import-file').click()">📤 Import JSON</button>
+            <input type="file" id="import-file" accept=".json" onchange="importAll(event)" style="display:none;">
+            <button class="btn btn-red btn-block" onclick="clearAll()">🗑 Clear All</button>
+        </div>
+    </div>
+</div>
+
+<!-- Bottom Nav (Mobile Only) -->
+<div id="bottom-nav">
+    <button class="bn-btn active" onclick="switchTab('dashboard')" id="bn-dashboard"><span class="icon">📊</span>Home</button>
+    <button class="bn-btn" onclick="switchTab('clients')" id="bn-clients"><span class="icon">👥</span>Clients</button>
+    <button class="bn-btn" onclick="switchTab('generate')" id="bn-generate"><span class="icon">🔑</span>Key</button>
+    <button class="bn-btn" onclick="switchTab('keys')" id="bn-keys"><span class="icon">📜</span>History</button>
+    <button class="bn-btn" onclick="switchTab('settings')" id="bn-settings"><span class="icon">⚙️</span>Settings</button>
+</div>
+
+<!-- Modal -->
+<div id="modal-overlay" class="modal-overlay">
+    <div class="modal">
+        <h3 id="modal-title">Add Client</h3>
+        <input type="hidden" id="edit-id">
+        <div class="form-group"><label>Name *</label><input type="text" id="c-name" placeholder="Client name"></div>
+        <div class="form-group"><label>Phone *</label><input type="text" id="c-phone" placeholder="Phone number"></div>
+        <div class="form-group"><label>Company</label><input type="text" id="c-company" placeholder="Optional"></div>
+        <hr style="border:0;border-top:1px dashed #ddd;margin:12px 0;">
+        <p style="font-size:11px;font-weight:600;color:var(--light);margin-bottom:8px;">🔐 Credentials</p>
+        <div class="form-group"><label>Username</label><div class="flex-row"><input type="text" id="c-user"><button class="btn btn-blue btn-sm" onclick="autoGenUser()">Gen</button></div></div>
+        <div class="form-group"><label>Password</label><div class="flex-row"><input type="text" id="c-pass"><button class="btn btn-blue btn-sm" onclick="autoGenPass()">Gen</button></div></div>
+        <div class="flex-row"><button class="btn btn-green" style="flex:1;" onclick="saveClient()">💾 Save</button><button class="btn btn-red" onclick="closeModal()">Cancel</button></div>
+    </div>
+</div>
+
+<div id="toast"></div>
+<script>
+// ═══════════════════════════
+// DATA LAYER
+// ═══════════════════════════
+const SK_CLIENTS = 'ld_admin_clients';
+const SK_KEYS = 'ld_admin_keys';
+let currentClient = null;
+
+function getClients() { try { return JSON.parse(localStorage.getItem(SK_CLIENTS)) || []; } catch(e) { return []; } }
+function saveClients(a) { localStorage.setItem(SK_CLIENTS, JSON.stringify(a)); }
+function getKeys() { try { return JSON.parse(localStorage.getItem(SK_KEYS)) || []; } catch(e) { return []; } }
+function saveKeys(a) { localStorage.setItem(SK_KEYS, JSON.stringify(a)); }
+
+// ═══════════════════════════
+// UTILS
+// ═══════════════════════════
+function fmtDate(d) { if(!d) return ''; return new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
+function todayISO() { return new Date().toISOString().split('T')[0]; }
+function addMonths(n) { const d=new Date(); d.setMonth(d.getMonth()+parseInt(n)); return d.toISOString().split('T')[0]; }
+function rand(a,b) { return Math.floor(Math.random()*(b-a+1))+a; }
+function uid() { return Date.now().toString(36)+Math.random().toString(36).substr(2,5); }
+function toast(m) { const t=document.getElementById('toast'); t.textContent=m; t.style.display='block'; setTimeout(()=>t.style.display='none',2000); }
+
+// ═══════════════════════════
+// NAVIGATION
+// ═══════════════════════════
+function switchTab(name) {
+    document.querySelectorAll('.tab-content').forEach(e=>e.style.display='none');
+    document.querySelectorAll('.bn-btn').forEach(e=>e.classList.remove('active'));
+    const tab = document.getElementById('tab-'+name);
+    const btn = document.getElementById('bn-'+name);
+    if(tab) tab.style.display='block';
+    if(btn) btn.classList.add('active');
+    window.scrollTo(0,0);
+    if(name==='dashboard') refreshDashboard();
+    if(name==='clients') { renderClients(); refreshClientSelect(); }
+    if(name==='generate') refreshClientSelect();
+    if(name==='keys') renderKeyHistory();
+}
+
+// ═══════════════════════════
+// KEY GENERATION
+// ═══════════════════════════
+function generateLicenseKey(clientName, expiryDate) {
+    const payload = clientName + '|' + expiryDate + 'ShahrinTech2026!';
+    const hash = CryptoJS.SHA256(payload).toString().substring(0, 12).toUpperCase();
+    return 'LANDDEX-' + hash.substring(0, 4) + '-' + hash.substring(4, 8) + '-' + hash.substring(8, 12);
+}
+function genUsername(n) { return (n||'user').toLowerCase().replace(/[^a-z]/g,'').substring(0,4)+rand(100,999); }
+function genPassword() { const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'; let p=''; for(let i=0;i<8;i++) p+=c[rand(0,c.length-1)]; return p; }
+
+// ═══════════════════════════
+// GENERATE TAB
+// ═══════════════════════════
+function refreshClientSelect() {
+    const s=document.getElementById('gen-client');
+    const clients=getClients();
+    s.innerHTML='<option value="">-- Select Client --</option>';
+    clients.forEach((c,i)=>s.innerHTML+=`<option value="${i}">${c.name} (${c.phone||'N/A'})</option>`);
+}
+function onClientSelect() {
+    const idx=document.getElementById('gen-client').value;
+    if(idx===''){document.getElementById('gen-info').style.display='none';currentClient=null;return;}
+    const clients=getClients(); currentClient=clients[parseInt(idx)];
+    document.getElementById('gi-name').textContent=currentClient.name;
+    document.getElementById('gi-phone').textContent=currentClient.phone||'-';
+    document.getElementById('gi-user').textContent=currentClient.username||genUsername(currentClient.name);
+    document.getElementById('gi-pass').textContent=currentClient.password||genPassword();
+    document.getElementById('gen-info').style.display='block';
+}
+function genUser(){if(!currentClient)return;document.getElementById('gi-user').textContent=genUsername(currentClient.name);}
+function genPass(){if(!currentClient)return;document.getElementById('gi-pass').textContent=genPassword();}
+function regenerateUsername(){genUser();}
+function regeneratePassword(){genPass();}
+
+function generateKey(){
+    if(!currentClient){toast('Select client');return;}
+    const dur=parseInt(document.getElementById('gen-duration').value);
+    const user=document.getElementById('gi-user').textContent;
+    const pass=document.getElementById('gi-pass').textContent;
+    const expiry=addMonths(dur);
+    const key=generateLicenseKey(currentClient.name,expiry);
+    const clients=getClients(); const idx=clients.findIndex(c=>c.id===currentClient.id);
+    if(idx>=0){clients[idx].username=user;clients[idx].password=pass;saveClients(clients);}
+    const keys=getKeys();
+    keys.unshift({id:uid(),clientName:currentClient.name,clientPhone:currentClient.phone,username:user,password:pass,licenseKey:key,duration:dur,durationLabel:dur===1?'1 Month':dur===6?'6 Months':'12 Months',expiryDate:expiry,generatedDate:todayISO(),status:'unused'});
+    saveKeys(keys);
+    document.getElementById('gen-key-text').textContent=key;
+    document.getElementById('gen-user-text').textContent=user;
+    document.getElementById('gen-pass-text').textContent=pass;
+    document.getElementById('gen-expiry-text').textContent=fmtDate(expiry);
+    document.getElementById('gen-result').style.display='block';
+    document.getElementById('gen-btn').disabled=true;
+    toast('Key generated!');
+}
+function resetGenerate(){
+    document.getElementById('gen-result').style.display='none';
+    document.getElementById('gen-client').value='';
+    document.getElementById('gen-info').style.display='none';
+    document.getElementById('gen-btn').disabled=false;
+    currentClient=null;
+}
+function copyGenerated(){
+    const k=document.getElementById('gen-key-text').textContent;
+    const u=document.getElementById('gen-user-text').textContent;
+    const p=document.getElementById('gen-pass-text').textContent;
+    const e=document.getElementById('gen-expiry-text').textContent;
+    navigator.clipboard.writeText(`━━━ LandDex License ━━━\nKey: ${k}\nUser: ${u}\nPass: ${p}\nExpires: ${e}\n━━━━━━━━━━━━━━━━\nWhatsApp: 01325-450948\nShahrin Technologies`).then(()=>toast('Copied!'));
+}
+
+// ═══════════════════════════
+// CLIENTS
+// ═══════════════════════════
+function renderClients(){
+    const q=(document.getElementById('client-search')?.value||'').toLowerCase();
+    const clients=getClients().filter(c=>c.name.toLowerCase().includes(q)||(c.phone||'').includes(q)||(c.company||'').toLowerCase().includes(q));
+    const tb=document.getElementById('clients-tbody');
+    if(!clients.length){tb.innerHTML='<tr><td colspan="5" style="text-align:center;color:#95a5a6;padding:20px;">No clients</td></tr>';return;}
+    tb.innerHTML=clients.map(c=>`<tr><td><strong>${c.name}</strong></td><td>${c.phone||'-'}</td><td>${c.company||'-'}</td><td>${c.username||'-'}</td><td><button class="btn btn-blue btn-sm" onclick="editClient('${c.id}')">Edit</button> <button class="btn btn-red btn-sm" onclick="deleteClient('${c.id}')">Del</button></td></tr>`).join('');
+}
+function openClientForm(){
+    document.getElementById('modal-title').textContent='Add Client';
+    document.getElementById('edit-id').value='';
+    ['c-name','c-phone','c-company','c-user','c-pass'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('modal-overlay').classList.add('show');
+}
+function openClientQuick(){openClientForm();}
+function editClient(id){
+    const c=getClients().find(cl=>cl.id===id); if(!c)return;
+    document.getElementById('modal-title').textContent='Edit Client';
+    document.getElementById('edit-id').value=id;
+    document.getElementById('c-name').value=c.name;
+    document.getElementById('c-phone').value=c.phone||'';
+    document.getElementById('c-company').value=c.company||'';
+    document.getElementById('c-user').value=c.username||'';
+    document.getElementById('c-pass').value=c.password||'';
+    document.getElementById('modal-overlay').classList.add('show');
+}
+function saveClient(){
+    const name=document.getElementById('c-name').value.trim();
+    const phone=document.getElementById('c-phone').value.trim();
+    if(!name||!phone){toast('Name & phone required');return;}
+    const clients=getClients();
+    const eid=document.getElementById('edit-id').value;
+    const user=document.getElementById('c-user').value.trim()||genUsername(name);
+    const pass=document.getElementById('c-pass').value.trim()||genPassword();
+    if(eid){const i=clients.findIndex(c=>c.id===eid);if(i>=0){clients[i].name=name;clients[i].phone=phone;clients[i].company=document.getElementById('c-company').value.trim();clients[i].username=user;clients[i].password=pass;}}
+    else{clients.push({id:uid(),name,phone,company:document.getElementById('c-company').value.trim(),username:user,password:pass,createdDate:todayISO()});}
+    saveClients(clients); closeModal(); renderClients(); refreshClientSelect(); refreshDashboard(); toast('Saved!');
+}
+function deleteClient(id){if(!confirm('Delete?'))return;saveClients(getClients().filter(c=>c.id!==id));renderClients();refreshClientSelect();refreshDashboard();toast('Deleted');}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('show');}
+function autoGenUser(){document.getElementById('c-user').value=genUsername(document.getElementById('c-name').value||'user');}
+function autoGenPass(){document.getElementById('c-pass').value=genPassword();}
+
+// ═══════════════════════════
+// KEY HISTORY
+// ═══════════════════════════
+function renderKeyHistory(){
+    const filter=(document.getElementById('key-filter')?.value||'all');
+    let keys=getKeys().map(k=>{if(k.status==='unused'&&k.expiryDate<todayISO())k.status='expired';return k;});
+    if(filter!=='all') keys=keys.filter(k=>k.status===filter);
+    const tb=document.getElementById('keys-tbody');
+    if(!keys.length){tb.innerHTML='<tr><td colspan="6" style="text-align:center;color:#95a5a6;padding:20px;">No keys</td></tr>';return;}
+    tb.innerHTML=keys.map(k=>`<tr><td>${k.clientName}</td><td>${k.durationLabel}</td><td>${fmtDate(k.expiryDate)}</td><td><code>****-${k.licenseKey.slice(-4)}</code></td><td><span class="badge ${k.status==='unused'?'badge-green':k.status==='used'?'badge-blue':'badge-red'}">${k.status}</span></td><td><button class="btn btn-blue btn-sm" onclick="viewKey('${k.id}')">View</button></td></tr>`).join('');
+}
+function viewKey(id){const k=getKeys().find(k=>k.id===id);if(k)alert(`Key: ${k.licenseKey}\nUser: ${k.username}\nPass: ${k.password}\nClient: ${k.clientName}\nExpires: ${fmtDate(k.expiryDate)}`);}
+function exportCSV(){
+    let csv='Date,Client,Phone,Duration,Key,Username,Password,Expiry,Status\n';
+    getKeys().forEach(k=>csv+=`${k.generatedDate},${k.clientName},${k.clientPhone||''},${k.durationLabel},${k.licenseKey},${k.username},${k.password},${k.expiryDate},${k.status}\n`);
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='LandDex_Keys_'+todayISO()+'.csv'; a.click(); toast('Downloaded');
+}
+
+// ═══════════════════════════
+// DASHBOARD
+// ═══════════════════════════
+function refreshDashboard(){
+    const clients=getClients();
+    let keys=getKeys().map(k=>{if(k.status==='unused'&&k.expiryDate<todayISO())k.status='expired';return k;});
+    const t30=new Date(); t30.setDate(t30.getDate()+30); const t30s=t30.toISOString().split('T')[0];
+    document.getElementById('s-total').textContent=clients.length;
+    document.getElementById('s-active').textContent=keys.filter(k=>k.status==='unused'&&k.expiryDate>=todayISO()).length;
+    document.getElementById('s-used').textContent=keys.filter(k=>k.status==='used').length;
+    document.getElementById('s-expiring').textContent=keys.filter(k=>k.status==='unused'&&k.expiryDate>=todayISO()&&k.expiryDate<=t30s).length;
+    const recent=keys.slice(0,10);
+    const tb=document.getElementById('recent-tbody');
+    if(!recent.length){tb.innerHTML='<tr><td colspan="5" style="text-align:center;color:#95a5a6;padding:20px;">No keys yet</td></tr>';return;}
+    tb.innerHTML=recent.map(k=>`<tr><td>${fmtDate(k.generatedDate)}</td><td>${k.clientName}</td><td>${k.durationLabel}</td><td><code>****-${k.licenseKey.slice(-4)}</code></td><td><span class="badge ${k.status==='unused'?'badge-green':k.status==='used'?'badge-blue':'badge-red'}">${k.status}</span></td></tr>`).join('');
+}
+
+// ═══════════════════════════
+// SETTINGS
+// ═══════════════════════════
+function exportAll(){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({clients:getClients(),keys:getKeys(),exportedAt:new Date().toISOString()},null,2)],{type:'application/json'}));
+    a.download='LandDex_Backup_'+todayISO()+'.json'; a.click(); toast('Exported');
+}
+function importAll(e){
+    const f=e.target.files[0]; if(!f)return;
+    if(!confirm('Replace all data?'))return;
+    const r=new FileReader();
+    r.onload=function(ev){try{const d=JSON.parse(ev.target.result);if(d.clients)saveClients(d.clients);if(d.keys)saveKeys(d.keys);refreshDashboard();renderClients();renderKeyHistory();refreshClientSelect();toast('Imported!');}catch(ex){toast('Invalid file');}};
+    r.readAsText(f); e.target.value='';
+}
+function clearAll(){
+    if(!confirm('Delete ALL data?'))return;
+    localStorage.removeItem(SK_CLIENTS); localStorage.removeItem(SK_KEYS);
+    refreshDashboard(); renderClients(); renderKeyHistory(); refreshClientSelect(); toast('Cleared');
+}
+
+// ═══════════════════════════
+// INIT
+// ═══════════════════════════
+function init(){
+    refreshDashboard(); renderClients(); renderKeyHistory(); refreshClientSelect();
+    document.getElementById('modal-overlay').addEventListener('click',function(e){if(e.target===this)closeModal();});
+}
+init();
+</script>
+</body>
+</html>
